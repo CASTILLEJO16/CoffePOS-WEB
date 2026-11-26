@@ -31,7 +31,7 @@ import DollarPaymentModal from '../components/pos/DollarPaymentModal.jsx';
 import MixedPaymentModal from '../components/pos/MixedPaymentModal.jsx';
 import { useToast } from '../hooks/useToast.js';
 import PosLoyaltyBox, { loyaltyResultToast } from '../components/loyalty/PosLoyaltyBox.jsx';
-import { isPromotionActiveNow } from '../utils/promotionEngine.js';
+import { isPromotionActiveNow, getPromotionStatus } from '../utils/promotionEngine.js';
 import Swal from 'sweetalert2';
 import './POS.css';
 
@@ -46,6 +46,9 @@ export default function POS() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [promotions, setPromotions] = useState([]);
+  // Promociones con estado "Activa" aunque hoy no apliquen (fechas, día u horario).
+  // Se listan en las categorías Promociones/Combos; las que no aplican salen apagadas.
+  const [listedPromos, setListedPromos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -120,6 +123,7 @@ export default function POS() {
 
   const baseCategoriesRef = useRef(DEFAULT_CATEGORIES);
   const promotionsRef = useRef([]);
+  const listedPromosRef = useRef([]);
 
   function mergeCategories(baseCats, activePromos) {
     const list = [...(baseCats || DEFAULT_CATEGORIES)];
@@ -189,12 +193,18 @@ export default function POS() {
       // Enviar promociones al OrderContext
       setContextPromotions(activePromos, new Map());
 
-      // Mantener las categorías base unidas con las promociones y combos activos
-      setCategories(mergeCategories(baseCategoriesRef.current, activePromos));
+      // Las categorías salen si hay promociones/combos con estado "Activa",
+      // aunque hoy no apliquen (antes desaparecían por completo y no se sabía por qué).
+      const listed = promosData.filter(p => p.estado === 'Activa');
+      setListedPromos(listed);
+      listedPromosRef.current = listed;
+      setCategories(mergeCategories(baseCategoriesRef.current, listed));
     } catch (error) {
       console.error('Error al cargar promociones:', error);
       setPromotions([]);
       promotionsRef.current = [];
+      setListedPromos([]);
+      listedPromosRef.current = [];
     }
   }
 
@@ -331,11 +341,11 @@ export default function POS() {
       setLoadingCategories(true);
       const data = await getCategories();
       baseCategoriesRef.current = data;
-      setCategories(mergeCategories(data, promotionsRef.current));
+      setCategories(mergeCategories(data, listedPromosRef.current));
     } catch (error) {
       console.error('Error al cargar categorías:', error);
       baseCategoriesRef.current = DEFAULT_CATEGORIES;
-      setCategories(mergeCategories(DEFAULT_CATEGORIES, promotionsRef.current));
+      setCategories(mergeCategories(DEFAULT_CATEGORIES, listedPromosRef.current));
     } finally {
       setLoadingCategories(false);
     }
@@ -361,7 +371,7 @@ export default function POS() {
 
       // Si seleccionó "Promociones", mostrar promociones
       if (selectedCategory === 'Promociones') {
-        const activePromos = promotions.filter(p => p.estado === 'Activa' && p.tipo !== 'COMBO');
+        const activePromos = listedPromos.filter(p => p.tipo !== 'COMBO');
         // Convertir promociones a formato similar a productos para mostrarlas como cards
         const promoProducts = activePromos.map(promo => ({
           _id: promo._id,
@@ -371,12 +381,13 @@ export default function POS() {
           categoria: 'Promociones',
           descripcion: `${formatTipo(promo.tipo)} - ${promo.productosParticipantes?.map(p => p.nombre).join(', ') || ''}`,
           isPromotion: true,
-          promotionData: promo
+          promotionData: promo,
+          unavailable: getPromotionStatus(promo).reason
         }));
         setProducts(promoProducts);
       } else if (selectedCategory === 'Combos') {
         // Si seleccionó "Combos", mostrar combos
-        const activeCombos = promotions.filter(p => p.estado === 'Activa' && p.tipo === 'COMBO');
+        const activeCombos = listedPromos.filter(p => p.tipo === 'COMBO');
         const comboProducts = activeCombos.map(combo => ({
           _id: combo._id,
           id: combo._id,
@@ -385,7 +396,8 @@ export default function POS() {
           categoria: 'Combos',
           descripcion: combo.descripcion || combo.productosCombo?.map(pc => `${pc.nombre} (x${pc.cantidad})`).join(', ') || '',
           isCombo: true,
-          comboData: combo
+          comboData: combo,
+          unavailable: getPromotionStatus(combo).reason
         }));
         setProducts(comboProducts);
       } else {
@@ -421,6 +433,16 @@ export default function POS() {
   }
 
   function handleProductClick(product) {
+    // Promoción o combo que hoy no aplica: se muestra, pero no se puede agregar
+    if (product.unavailable) {
+      Swal.fire({
+        icon: 'info',
+        title: product.nombre,
+        text: `No disponible en este momento: ${product.unavailable}. Puedes cambiar sus fechas, días u horario en Promociones.`,
+      });
+      return;
+    }
+
     // Si es una promoción, agregar los productos participantes automáticamente
     if (product.isPromotion && product.promotionData) {
       handlePromotionClick(product.promotionData);

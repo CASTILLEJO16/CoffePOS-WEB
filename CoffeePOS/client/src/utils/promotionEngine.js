@@ -53,6 +53,38 @@ export function isPromotionActiveNow(promo, now = new Date()) {
   return true;
 }
 
+/**
+ * Igual que isPromotionActiveNow, pero además explica POR QUÉ no aplica.
+ * Solo se usa en el POS para mostrar la tarjeta apagada con su motivo
+ * (no afecta lo que se cobra; eso lo sigue decidiendo isPromotionActiveNow).
+ * @returns {{ active: boolean, reason: string | null }}
+ */
+export function getPromotionStatus(promo, now = new Date()) {
+  if (!promo || promo.estado !== 'Activa') return { active: false, reason: 'Promoción inactiva' };
+
+  const fmt = (ymd) => ymd.split('-').reverse().join('/');
+  const today = formatInTimeZone(now, PROMO_TIMEZONE, 'yyyy-MM-dd');
+  const start = calendarDate(promo.fechaInicio);
+  const end = calendarDate(promo.fechaFinalizacion);
+  if (start && today < start) return { active: false, reason: `Empieza el ${fmt(start)}` };
+  if (end && today > end) return { active: false, reason: `Venció el ${fmt(end)}` };
+
+  const dias = promo.diasSemana || [];
+  if (dias.length > 0) {
+    const isoDay = parseInt(formatInTimeZone(now, PROMO_TIMEZONE, 'i'), 10);
+    if (!dias.includes(ISO_DAY_NAMES[isoDay])) return { active: false, reason: `Solo ${dias.join(', ')}` };
+  }
+
+  const nowMinutes = toMinutes(formatInTimeZone(now, PROMO_TIMEZONE, 'HH:mm'), '00:00');
+  const startMinutes = toMinutes(promo.horaInicio, '00:00');
+  const endMinutes = toMinutes(promo.horaFinalizacion, '23:59');
+  if (nowMinutes < startMinutes || nowMinutes > endMinutes) {
+    return { active: false, reason: `Horario ${promo.horaInicio || '00:00'} a ${promo.horaFinalizacion || '23:59'}` };
+  }
+
+  return { active: true, reason: null };
+}
+
 function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }

@@ -144,3 +144,34 @@
     min-height: 210px;
   }
 }
+
+/* Promoción o combo que no aplica en este momento (fechas, día u horario) */
+.product-card.is-unavailable {
+  position: relative;
+  cursor: not-allowed;
+}
+.product-card.is-unavailable .product-image,
+.product-card.is-unavailable .product-info {
+  opacity: 0.5;
+}
+.product-card.is-unavailable:hover {
+  transform: none;
+  box-shadow: var(--shadow-sm);
+  border-color: var(--color-border);
+}
+.product-unavailable {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary, #475569);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+}

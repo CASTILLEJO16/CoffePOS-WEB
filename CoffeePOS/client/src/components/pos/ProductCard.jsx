@@ -10,7 +10,14 @@ export default function ProductCard({ product, onClick }) {
   const imgSrc = product.imagen && !imgError ? getImageSrc(product.imagen) : null;
 
   return (
-    <div className="product-card" onClick={() => onClick(product)}>
+    <div
+      className={`product-card${product.unavailable ? ' is-unavailable' : ''}`}
+      onClick={() => onClick(product)}
+      aria-disabled={product.unavailable ? 'true' : undefined}
+      title={product.unavailable || undefined}
+    >
+      {/* Promoción/combo que hoy no aplica: se ve apagada con el motivo */}
+      {product.unavailable && <span className="product-unavailable">{product.unavailable}</span>}
       <div className="product-image">
         {imgSrc ? (
           <img
