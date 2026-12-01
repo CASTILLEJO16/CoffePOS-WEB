@@ -2,6 +2,8 @@
  * Utilidades compartidas por el ticket y las etiquetas.
  */
 
+import { isIOS, printHtmlOnIOS } from './fileSaver.js';
+
 // ---------- Tamaños de papel ----------
 
 export const TICKET_WIDTHS = {
@@ -112,6 +114,10 @@ export function escapeHtml(str) {
  * el evento onload ya había pasado y no se imprimía nada).
  */
 export function printHtmlDocument(html, { closeDelay = 500 } = {}) {
+  // iPhone/iPad: pestaña con barra Imprimir/Cerrar (o vista previa si Safari bloquea la pestaña).
+  // El iframe oculto en iOS imprime la página de atrás, no el ticket.
+  if (isIOS()) return printHtmlOnIOS(html);
+
   const run = (win, cleanup) => {
     let done = false;
     const go = () => {

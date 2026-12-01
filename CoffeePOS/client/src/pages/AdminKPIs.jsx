@@ -9,6 +9,7 @@ import { TrendingUp, DollarSign, ShoppingCart, Calendar, Download, Filter, BarCh
 import { getSalesKPIs } from '../services/saleService.js';
 import html2pdf from 'html2pdf.js';
 import * as XLSX from 'xlsx';
+import { saveFile } from '../utils/fileSaver.js';
 import { formatPaymentMethod } from '../utils/salesAnalytics.js';
 import './AdminKPIs.css';
 
@@ -123,9 +124,11 @@ export default function AdminKPIs() {
     html2pdf()
       .set(opt)
       .from(element)
-      .save()
-      .then(() => {
+      .outputPdf('blob')
+      .then((blob) => {
         element.style.display = 'none';
+        // En iPhone abre la pantalla de guardado; en lo demás, descarga normal
+        return saveFile(blob, opt.filename, { title: 'Guardar reporte PDF' });
       })
       .catch((err) => {
         console.error('Error al generar reporte PDF de datos:', err);
@@ -134,7 +137,7 @@ export default function AdminKPIs() {
   }
 
   // Generar Reporte de DATOS en Excel
-  function handleExportExcel() {
+  async function handleExportExcel() {
     try {
       const workbook = XLSX.utils.book_new();
 
@@ -206,7 +209,11 @@ export default function AdminKPIs() {
       XLSX.utils.book_append_sheet(workbook, productsSheet, 'Top Productos');
 
       // Descargar archivo
-      XLSX.writeFile(workbook, `reporte-ventas-${selectedYear || period}-${new Date().toISOString().split('T')[0]}.xlsx`);
+      const xlsxName = `reporte-ventas-${selectedYear || period}-${new Date().toISOString().split('T')[0]}.xlsx`;
+      const xlsxData = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+      const xlsxBlob = new Blob([xlsxData], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      // En iPhone abre la pantalla de guardado (Guardar en Archivos); ahí no hace falta el aviso
+      if (await saveFile(xlsxBlob, xlsxName, { title: 'Guardar reporte Excel' }) === 'ios-sheet') return;
       Swal.fire({
         title: '¡Exportado!',
         text: 'Reporte Excel generado correctamente',

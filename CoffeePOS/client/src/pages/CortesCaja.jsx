@@ -5,6 +5,7 @@ import { formatCurrency, formatDate } from '../utils/formatCurrency.js';
 import { formatBusinessDateTime } from '../utils/dateTime.js';
 import { useTranslation } from '../utils/i18n/useTranslation.js';
 import html2pdf from 'html2pdf.js';
+import { saveFile, isIOS, printHtmlOnIOS } from '../utils/fileSaver.js';
 import {
   Wallet,
   Calendar,
@@ -170,6 +171,12 @@ export default function CortesCaja() {
       </html>
     `;
 
+    // iPhone: pestaña con botón Imprimir (o vista previa si Safari la bloquea)
+    if (isIOS()) {
+      printHtmlOnIOS(ticketHTML);
+      return;
+    }
+
     const printWindow = window.open('', '_blank');
     if (printWindow) {
       printWindow.document.write(ticketHTML);
@@ -268,7 +275,10 @@ export default function CortesCaja() {
       jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
 
-    html2pdf().set(opt).from(element).save();
+    // Se genera como archivo y se guarda (en iPhone abre la pantalla de guardado)
+    html2pdf().set(opt).from(element).outputPdf('blob')
+      .then((blob) => saveFile(blob, opt.filename, { title: 'Guardar corte de caja' }))
+      .catch((err) => console.error('Error al generar PDF del corte:', err));
   }
 
   return (

@@ -6,6 +6,8 @@ import { formatCurrency } from '../utils/formatCurrency.js';
 import { formatBusinessDate, formatBusinessTime, formatBusinessDateTime } from '../utils/dateTime.js';
 import { useTranslation } from '../utils/i18n/useTranslation.js';
 import html2pdf from 'html2pdf.js';
+import { saveFile } from '../utils/fileSaver.js';
+import { printHtmlDocument } from '../utils/printUtils.js';
 import {
   Wallet,
   Clock,
@@ -208,18 +210,8 @@ export default function CierreCaja() {
       </html>
     `;
 
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.write(ticketHTML);
-      printWindow.document.close();
-
-      printWindow.onload = function() {
-        printWindow.print();
-        printWindow.close();
-      };
-    } else {
-      console.error('No se pudo abrir la ventana de impresión');
-    }
+    // Ventana de impresión (en iPhone: pestaña con botón Imprimir o vista previa)
+    printHtmlDocument(ticketHTML, { closeDelay: 500 });
   }
 
   function handleExportPDF() {
@@ -259,7 +251,10 @@ export default function CierreCaja() {
       jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
 
-    html2pdf().set(opt).from(element).save();
+    // Se genera como archivo y se guarda (en iPhone abre la pantalla de guardado)
+    html2pdf().set(opt).from(element).outputPdf('blob')
+      .then((blob) => saveFile(blob, opt.filename, { title: 'Guardar cierre de caja' }))
+      .catch((err) => console.error('Error al generar PDF del cierre:', err));
   }
 
   function calculateDifference() {

@@ -7,6 +7,7 @@ import CameraQrScanner from '../components/loyalty/CameraQrScanner.jsx';
 import { extractToken } from '../components/loyalty/PosLoyaltyBox.jsx';
 import LoyaltyCardGenerator from '../components/LoyaltyCardGenerator.jsx';
 import Swal from 'sweetalert2';
+import { saveFile, safeFilePart } from '../utils/fileSaver.js';
 import QRCode from 'qrcode';
 import { useAuth } from '../context/AuthContext.jsx';
 import './LoyaltyCard.css';
@@ -248,48 +249,23 @@ export default function LoyaltyCard() {
   const handleDownloadQR = async () => {
     if (!card || !card.qr_token) return;
 
-    // Usar la imagen generada si existe, si no generarla
-    if (generatedCardImage) {
-      try {
-        const link = document.createElement('a');
-        link.href = generatedCardImage;
-        link.download = `tarjeta-${card.customerId?.nombre?.replace(/\s+/g, '-') || 'cliente'}.png`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        Swal.fire({
-          title: '¡Descargado!',
-          text: 'La tarjeta se ha descargado correctamente',
-          icon: 'success',
-          timer: 2000,
-          showConfirmButton: false
-        });
-      } catch (error) {
-        console.error('Error downloading QR:', error);
-        Swal.fire('Error', 'Error al descargar la tarjeta', 'error');
-      }
-    } else {
-      // Fallback al QR simple
-      try {
-        const link = document.createElement('a');
-        link.href = card.qr_code;
-        link.download = `tarjeta-${card.customerId?.nombre?.replace(/\s+/g, '-') || 'cliente'}.png`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        Swal.fire({
-          title: '¡Descargado!',
-          text: 'El QR se ha descargado correctamente',
-          icon: 'success',
-          timer: 2000,
-          showConfirmButton: false
-        });
-      } catch (error) {
-        console.error('Error downloading QR:', error);
-        Swal.fire('Error', 'Error al descargar el QR', 'error');
-      }
+    // Usar la tarjeta generada si existe; si no, el QR simple
+    const image = generatedCardImage || card.qr_code;
+    const filename = `tarjeta-${safeFilePart(card.customerId?.nombre, 'cliente')}.png`;
+    try {
+      // En iPhone abre la pantalla de guardado; en lo demás, descarga normal
+      const how = await saveFile(image, filename, { title: 'Guardar tarjeta' });
+      if (how === 'ios-sheet') return;
+      Swal.fire({
+        title: '¡Descargado!',
+        text: generatedCardImage ? 'La tarjeta se ha descargado correctamente' : 'El QR se ha descargado correctamente',
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      });
+    } catch (error) {
+      console.error('Error downloading QR:', error);
+      Swal.fire('Error', 'Error al descargar la tarjeta', 'error');
     }
   };
 
@@ -469,21 +445,22 @@ export default function LoyaltyCard() {
         return;
       }
 
-      // Descargar el QR como imagen
-      const link = document.createElement('a');
-      link.download = 'qr-registro-clientes.png';
-      link.href = canvas.toDataURL('image/png');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      Swal.fire({
-        title: '¡QR Descargado!',
-        text: 'Este QR es para que los clientes se registren. Imprímelo y colócalo visible.',
-        icon: 'success',
-        timer: 3000,
-        showConfirmButton: false
-      });
+      // Descargar el QR como imagen (en iPhone abre la pantalla de guardado)
+      saveFile(canvas.toDataURL('image/png'), 'qr-registro-clientes.png', { title: 'QR de registro de clientes' })
+        .then((how) => {
+          if (how === 'ios-sheet') return;
+          Swal.fire({
+            title: '¡QR Descargado!',
+            text: 'Este QR es para que los clientes se registren. Imprímelo y colócalo visible.',
+            icon: 'success',
+            timer: 3000,
+            showConfirmButton: false
+          });
+        })
+        .catch((err) => {
+          console.error('Error al guardar QR:', err);
+          Swal.fire('Error', 'No se pudo guardar el QR', 'error');
+        });
     });
   };
 

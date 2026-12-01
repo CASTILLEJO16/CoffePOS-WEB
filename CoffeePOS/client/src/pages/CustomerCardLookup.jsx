@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { QrCode, Search, User, Phone, CheckCircle, Download } from 'lucide-react';
 import { publicLookupCustomer, getPublicCafeIdFromUrl } from '../services/customerService.js';
 import Swal from 'sweetalert2';
+import { saveFile, safeFilePart } from '../utils/fileSaver.js';
 import GoogleWalletButton from '../components/GoogleWalletButton.jsx';
 
 export default function CustomerCardLookup() {
@@ -45,15 +46,15 @@ export default function CustomerCardLookup() {
     }
   };
 
-  const downloadQR = () => {
+  const downloadQR = async () => {
     if (!card?.qr_code) return;
-    
-    const link = document.createElement('a');
-    link.href = card.qr_code;
-    link.download = `mi-tarjeta-lealtad-${card.customer?.nombre || 'cliente'}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // En iPhone abre la pantalla de guardado (pulsación larga / Guardar en Fotos)
+    try {
+      await saveFile(card.qr_code, `mi-tarjeta-lealtad-${safeFilePart(card.customer?.nombre, 'cliente')}.png`, { title: 'Guarda tu tarjeta' });
+    } catch (err) {
+      console.error('Error al guardar tarjeta:', err);
+      Swal.fire('Error', 'No se pudo guardar la tarjeta', 'error');
+    }
   };
 
   const styles = {
