@@ -70,18 +70,68 @@ export default function CustomerRegistration() {
     }
   };
 
-  const downloadQR = () => {
+  // Convierte el dataURL a File de forma síncrona: navigator.share debe llamarse
+  // dentro del gesto del usuario (iOS lo rechaza si antes hay un await largo).
+  const dataUrlToFile = (dataUrl, filename) => {
+    const [header, base64] = dataUrl.split(',');
+    const mime = header.match(/:(.*?);/)?.[1] || 'image/png';
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new File([bytes], filename, { type: mime });
+  };
+
+  const isIOS = () =>
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  const showLongPressHelp = () => {
+    Swal.fire({
+      title: 'Guarda tu tarjeta',
+      html: 'Mantén presionada la imagen y elige <b>"Guardar en Fotos"</b>.',
+      imageUrl: generatedCardImage,
+      imageAlt: 'Tarjeta de Lealtad',
+      confirmButtonText: 'Listo'
+    });
+  };
+
+  const downloadQR = async () => {
     if (!generatedCardImage) return;
-    
+
+    const safeName = (registeredCard.customer?.nombre || 'cliente')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cliente';
+    const filename = `mi-tarjeta-lealtad-${safeName}.png`;
+
+    // 1) iPhone / Android modernos: hoja de compartir nativa → "Guardar imagen" va a Fotos
+    try {
+      const file = dataUrlToFile(generatedCardImage, filename);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Mi tarjeta de lealtad' });
+        return;
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return; // el usuario cerró la hoja de compartir
+      console.error('Error al compartir tarjeta:', err);
+      // si falla, seguimos con el plan B
+    }
+
+    // 2) iOS sin Web Share con archivos: Safari ignora <a download>, usar pulsación larga
+    if (isIOS()) {
+      showLongPressHelp();
+      return;
+    }
+
+    // 3) Escritorio / otros: descarga normal
     const link = document.createElement('a');
     link.href = generatedCardImage;
-    link.download = `mi-tarjeta-lealtad-${registeredCard.customer?.nombre || 'cliente'}.png`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    
+
     Swal.fire({
-      title: '¡Tarjeta Guardada!',
+      title: '¡Tarjeta descargada!',
       text: 'Guarda esta imagen en tu galería. Muéstrala en la cafetería para acumular sellos.',
       icon: 'success'
     });
@@ -313,8 +363,15 @@ export default function CustomerRegistration() {
           />
 
           {generatedCardImage && (
-            <div style={styles.cardPreview}>
-              <img src={generatedCardImage} alt="Tarjeta de Lealtad" style={styles.cardImage} />
+            <div style={{ ...styles.cardPreview, flexDirection: 'column', alignItems: 'center' }}>
+              <img
+                src={generatedCardImage}
+                alt="Tarjeta de Lealtad"
+                style={{ ...styles.cardImage, WebkitTouchCallout: 'default', userSelect: 'auto' }}
+              />
+              <small style={{ color: '#888', marginTop: '8px' }}>
+                Tip: también puedes mantener presionada la imagen y elegir "Guardar en Fotos"
+              </small>
             </div>
           )}
 
