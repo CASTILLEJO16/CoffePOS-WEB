@@ -51,15 +51,29 @@ export default function CustomerRegistration() {
       return;
     }
 
+    const telefono = formData.telefono.replace(/\D/g, '');
+    if (telefono.length < 10) {
+      Swal.fire('Teléfono incompleto', 'Escribe tu número a 10 dígitos.', 'warning');
+      return;
+    }
+
     try {
       setLoading(true);
-      const response = await publicRegisterCustomer(formData, cafeId);
-      
+      const response = await publicRegisterCustomer({ ...formData, telefono }, cafeId);
+
       if (response.success) {
-        setRegisteredCard(response.data.loyaltyCard);
+        const card = response.data.loyaltyCard;
+        const c = card.customer || response.data.customer || {};
+        // La tarjeta necesita nombre y teléfono para dibujarse (sin ellos no hay imagen)
+        setRegisteredCard({
+          ...card,
+          customer: { nombre: c.nombre || formData.nombre.trim(), telefono: c.telefono || telefono }
+        });
         Swal.fire({
-          title: '¡Registro Exitoso!',
-          text: 'Tu tarjeta de lealtad ha sido creada',
+          title: response.alreadyRegistered ? 'Ya estabas registrado' : '¡Registro Exitoso!',
+          text: response.alreadyRegistered
+            ? 'Este teléfono ya tenía tarjeta. Aquí está para que la guardes.'
+            : 'Tu tarjeta de lealtad ha sido creada',
           icon: 'success'
         });
       } else {

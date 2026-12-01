@@ -138,6 +138,34 @@ export const createCustomer = async (req, res) => {
       clientId 
     });
     
+    // Registro público con un teléfono ya registrado: devolver su tarjeta en vez de
+    // rechazar (el cliente perdió la imagen o se registró dos veces). Expone lo mismo
+    // que la búsqueda pública por teléfono.
+    if (existingCustomer && !req.user) {
+      const card = await LoyaltyCard.findOne({ customerId: existingCustomer._id, clientId });
+      if (card) {
+        const publicCustomer = { nombre: existingCustomer.nombre, telefono: existingCustomer.telefono };
+        return res.status(200).json({
+          success: true,
+          alreadyRegistered: true,
+          message: 'Ya estabas registrado. Esta es tu tarjeta.',
+          data: {
+            customer: publicCustomer,
+            loyaltyCard: {
+              _id: card._id,
+              qr_token: card.qr_token,
+              sellos_actuales: card.sellos_actuales,
+              sellos_requeridos: card.sellos_requeridos,
+              recompensas_disponibles: card.recompensas_disponibles,
+              estado: card.estado,
+              qr_code: await QRCode.toDataURL(card.qr_token),
+              customer: publicCustomer
+            }
+          }
+        });
+      }
+    }
+
     if (existingCustomer) {
       return res.status(400).json({
         success: false,
@@ -188,7 +216,9 @@ export const createCustomer = async (req, res) => {
         customer,
         loyaltyCard: {
           ...loyaltyCard.toJSON(),
-          qr_code: qrCodeDataURL
+          qr_code: qrCodeDataURL,
+          // El registro público dibuja la tarjeta con estos datos
+          customer: { nombre: customer.nombre, telefono: customer.telefono }
         }
       }
     });
