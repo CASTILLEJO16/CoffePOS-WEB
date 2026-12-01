@@ -457,7 +457,8 @@ export default function LoyaltyCard() {
       Swal.fire('Error', 'No se pudo identificar la cafetería. Vuelve a iniciar sesión.', 'error');
       return;
     }
-    const qrUrl = `${baseUrl}/qr-publico?c=${encodeURIComponent(cafeId)}`;
+    // Directo al formulario: un solo escaneo y el enlace siempre lleva la cafetería
+    const qrUrl = `${baseUrl}/registro-cliente?c=${encodeURIComponent(cafeId)}`;
 
     // Crear un canvas temporal para generar el QR
     const canvas = document.createElement('canvas');

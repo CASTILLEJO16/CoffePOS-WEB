@@ -342,6 +342,21 @@ export default function CustomerRegistration() {
     }
   };
 
+  // Enlace sin cafetería (QR viejo o mal copiado): avisar antes de que llenen el formulario
+  if (!cafeId) {
+    return (
+      <div style={styles.page}>
+        <div style={{ ...styles.container, textAlign: 'center' }}>
+          <QrCode size={48} style={styles.headerIcon} />
+          <h1 style={styles.title}>Enlace incompleto</h1>
+          <p style={styles.subtitle}>
+            Este enlace no indica a qué cafetería perteneces. Pide al personal el código QR de registro actualizado y vuelve a escanearlo.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (registeredCard) {
     return (
       <div style={styles.page}>
