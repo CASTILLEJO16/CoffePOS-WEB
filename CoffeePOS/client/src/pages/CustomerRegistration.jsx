@@ -107,11 +107,38 @@ export default function CustomerRegistration() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generatedCardImage]);
 
+  const canShareCard = () => {
+    try {
+      return !!(cardFile && navigator.canShare && navigator.canShare({ files: [cardFile] }));
+    } catch {
+      return false;
+    }
+  };
+
+  // Hoja de compartir nativa (en iPhone trae "Guardar imagen" → Fotos)
+  const shareCard = async () => {
+    try {
+      await navigator.share({ files: [cardFile] });
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        console.error('Error al compartir tarjeta:', err);
+        Swal.fire('No se pudo abrir', 'Mantén presionada la tarjeta y elige "Guardar en Fotos".', 'info');
+      }
+    }
+  };
+
   const downloadQR = async () => {
     if (!generatedCardImage) return;
     const filename = cardFilename;
 
-    // 1) iPhone / Android modernos: hoja de compartir nativa → "Guardar imagen" va a Fotos
+    // iPhone: SIEMPRE abrir la pantalla de guardado (respuesta visible garantizada).
+    // Ahí está la tarjeta para pulsación larga, el botón de compartir y la descarga.
+    if (isIOS()) {
+      setShowSaveModal(true);
+      return;
+    }
+
+    // 1) Android moderno: hoja de compartir nativa
     try {
       const file = cardFile || dataUrlToFile(generatedCardImage, filename);
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -124,14 +151,7 @@ export default function CustomerRegistration() {
       // si falla, seguimos con el plan B
     }
 
-    // 2) iOS (o navegador dentro de WhatsApp/Instagram): pantalla con la tarjeta
-    //    para pulsación larga + enlace de descarga real que el usuario toca
-    if (isIOS()) {
-      setShowSaveModal(true);
-      return;
-    }
-
-    // 3) Escritorio / otros: descarga normal
+    // 2) Escritorio / otros: descarga normal
     const link = document.createElement('a');
     link.href = generatedCardImage;
     link.download = filename;
@@ -421,6 +441,14 @@ export default function CustomerRegistration() {
                   onClick={(e) => e.stopPropagation()}
                   style={{ maxWidth: '100%', borderRadius: '12px', WebkitTouchCallout: 'default', userSelect: 'auto' }}
                 />
+                {canShareCard() && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); shareCard(); }}
+                    style={{ ...styles.button, fontSize: '16px', padding: '14px 24px', background: '#10b981' }}
+                  >
+                    Guardar en Fotos
+                  </button>
+                )}
                 <a
                   href={cardBlobUrl || generatedCardImage}
                   download={cardFilename}
