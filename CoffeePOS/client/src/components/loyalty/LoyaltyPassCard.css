@@ -1,0 +1,232 @@
+/* Tarjeta de lealtad tipo pase de Wallet. Colores: tokens --loyalty-card-* de global.css */
+
+.lpc {
+  --lpc-pad: var(--spacing-6);
+  --lpc-gap: var(--spacing-5);
+
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 2 / 3; /* crece si hay muchos sellos */
+  margin: 0 auto;
+  padding: var(--lpc-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--lpc-gap);
+  border-radius: var(--border-radius-2xl);
+  background: linear-gradient(160deg, var(--loyalty-card-bg) 0%, var(--loyalty-card-bg-end) 100%);
+  color: var(--loyalty-card-text);
+  box-shadow: var(--shadow-xl);
+  font-family: var(--font-family-base);
+  text-align: left;
+  /* Sin overflow:hidden: con él, aspect-ratio deja la altura fija y recorta los sellos */
+  isolation: isolate;
+}
+
+/* Brillo suave, como el reflejo de un pase */
+.lpc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(120% 60% at 100% 0%, rgba(255, 255, 255, 0.1), transparent 60%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.lpc--compact {
+  --lpc-pad: var(--spacing-5);
+  --lpc-gap: var(--spacing-4);
+  max-width: 300px;
+}
+
+/* Header */
+.lpc-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.lpc-logo {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--border-radius-full);
+  background: var(--loyalty-card-accent);
+  color: var(--loyalty-card-accent-contrast);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.02em;
+}
+
+.lpc-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lpc-business {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lpc-badge {
+  flex-shrink: 0;
+  padding: 2px var(--spacing-2);
+  border-radius: var(--border-radius-full);
+  border: 1px solid var(--loyalty-card-slot-border);
+  color: var(--loyalty-card-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Título */
+.lpc-title {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  color: var(--loyalty-card-text);
+  overflow-wrap: anywhere;
+}
+
+/* Campos */
+.lpc-fields {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--spacing-4);
+  padding-bottom: var(--spacing-4);
+  border-bottom: 1px solid var(--loyalty-card-divider);
+}
+
+.lpc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+
+.lpc-field--end {
+  align-items: flex-end;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.lpc-label {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--loyalty-card-text-muted);
+}
+
+.lpc-value {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+/* QR */
+.lpc-barcode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: auto;
+}
+
+.lpc-qr {
+  width: 56%;
+  max-width: 176px;
+  padding: var(--spacing-3);
+  background: var(--loyalty-card-qr-bg);
+  border-radius: var(--border-radius-lg);
+}
+
+.lpc-qr img,
+.lpc-qr-placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.lpc-customer {
+  margin-top: var(--spacing-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+.lpc-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+  color: var(--loyalty-card-text-muted);
+  text-align: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Sellos: 5 columnas, filas según la cantidad configurada */
+.lpc-stamps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--spacing-3);
+}
+
+.lpc-stamp {
+  aspect-ratio: 1;
+  border-radius: var(--border-radius-full);
+  background: var(--loyalty-card-slot);
+  border: 1.5px solid var(--loyalty-card-slot-border);
+  display: grid;
+  place-items: center;
+  color: var(--loyalty-card-text-muted);
+  transition: background-color var(--transition-base), border-color var(--transition-base);
+}
+
+.lpc-stamp svg {
+  width: 52%;
+  height: 52%;
+  stroke-width: 2.25;
+}
+
+.lpc-stamp--earned {
+  background: var(--loyalty-card-accent);
+  border-color: var(--loyalty-card-accent);
+  color: var(--loyalty-card-accent-contrast);
+}
+
+.lpc-stamp--new {
+  animation: lpc-stamp-in var(--transition-slow) both;
+}
+
+@keyframes lpc-stamp-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lpc-stamp--new { animation: none; }
+}
+
+@media (max-width: 360px) {
+  .lpc { --lpc-pad: var(--spacing-5); --lpc-gap: var(--spacing-4); }
+  .lpc-title { font-size: var(--font-size-xl); }
+  .lpc-stamps { gap: var(--spacing-2); }
+}

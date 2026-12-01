@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { QrCode, Search, Plus, User, Award, Clock, X, Download, CheckCircle, Filter, Settings, Trash2, Plus as Add, Camera, UserX, UserCheck } from 'lucide-react';
+import { QrCode, Search, Plus, User, Award, Clock, X, Download, Filter, Settings, Trash2, Plus as Add, Camera, UserX, UserCheck } from 'lucide-react';
 import { getCardByQRToken, addStamp, redeemReward, getLoyaltyConfig, getAllLoyaltyCards, updateLoyaltyConfig } from '../services/loyaltyService.js';
 import { getCustomerByPhone, setCustomerStatus, deleteCustomer } from '../services/customerService.js';
 import { getProducts } from '../services/productService.js';
 import CameraQrScanner from '../components/loyalty/CameraQrScanner.jsx';
 import { extractToken } from '../components/loyalty/PosLoyaltyBox.jsx';
 import LoyaltyCardGenerator from '../components/LoyaltyCardGenerator.jsx';
+import LoyaltyPassCard from '../components/loyalty/LoyaltyPassCard.jsx';
 import Swal from 'sweetalert2';
 import { saveFile, safeFilePart } from '../utils/fileSaver.js';
 import QRCode from 'qrcode';
@@ -329,22 +330,6 @@ export default function LoyaltyCard() {
     }
   };
 
-  const renderStamps = () => {
-    const stamps = [];
-    const total = card?.sellos_requeridos || 10;
-    const current = card?.sellos_actuales || 0;
-
-    for (let i = 0; i < total; i++) {
-      const isEarned = i < current;
-      stamps.push(
-        <div key={i} className={`stamp-slot ${isEarned ? 'earned' : ''}`}>
-          {isEarned && <CheckCircle size={24} />}
-        </div>
-      );
-    }
-    return stamps;
-  };
-
   const renderCardsList = () => {
     if (allCards.length === 0) {
       return (
@@ -504,6 +489,20 @@ export default function LoyaltyCard() {
               <button onClick={() => setShowConfigModal(false)} className="close-btn">
                 <X size={24} />
               </button>
+            </div>
+
+            <div className="config-preview">
+              <span className="config-preview-label">Vista previa de la tarjeta</span>
+              <LoyaltyPassCard
+                compact
+                businessName={businessName}
+                title={configForm.programName}
+                customerName="Nombre del cliente"
+                rewardName={configForm.rewardProduct}
+                stamps={Math.min(3, Math.max(0, (configForm.stampsRequired || 10) - 1))}
+                required={configForm.stampsRequired}
+                qrToken="0000000000000000vistaprevia00000"
+              />
             </div>
 
             <div className="config-form">
@@ -735,29 +734,30 @@ export default function LoyaltyCard() {
                 businessName={businessName}
                 stamps={card.sellos_actuales}
                 required={card.sellos_requeridos}
+                rewardName={config?.rewardProduct}
+                title={config?.programName}
                 onImageGenerated={setGeneratedCardImage}
               />
 
               <div className="card-visual">
-                <div className="card-header">
-                  <h2>{config?.programName || 'Programa de Lealtad'}</h2>
-                  <span className={`status ${card.estado}`}>{card.estado}</span>
-                </div>
+                <LoyaltyPassCard
+                  businessName={businessName}
+                  title={config?.programName}
+                  customerName={card.customerId?.nombre}
+                  rewardName={config?.rewardProduct}
+                  stamps={card.sellos_actuales}
+                  required={card.sellos_requeridos}
+                  qrToken={card.qr_token}
+                  badge={card.estado !== 'activa' ? 'Dado de baja' : null}
+                />
 
-                <div className="customer-info">
-                  <User size={20} />
-                  <span>{card.customerId?.nombre || 'Cliente'}</span>
-                  <span className="phone">{card.customerId?.telefono}</span>
-                </div>
-
-                <div className="stamps-container">
-                  <div className="stamps-grid">
-                    {renderStamps()}
+                {card.customerId?.telefono && (
+                  <div className="customer-info">
+                    <User size={20} />
+                    <span>{card.customerId?.nombre || 'Cliente'}</span>
+                    <span className="phone">{card.customerId.telefono}</span>
                   </div>
-                  <div className="progress-text">
-                    {card.sellos_actuales} de {card.sellos_requeridos} sellos
-                  </div>
-                </div>
+                )}
 
                 {card.recompensas_disponibles > 0 && (
                   <div className="reward-available">
@@ -767,9 +767,6 @@ export default function LoyaltyCard() {
                 )}
 
                 <div className="card-footer">
-                  <div className="qr-display">
-                    {card.qr_code && <img src={card.qr_code} alt="QR Code" />}
-                  </div>
                   <div className="cycle-info">
                     <Clock size={16} />
                     <span>Ciclo {card.ciclo_actual}</span>

@@ -38,9 +38,19 @@ export const getPublicCafeInfo = async (req, res) => {
     if (!cafe) {
       return res.status(404).json({ success: false, message: 'Cafetería no encontrada' });
     }
+    // Nombre del programa y premio: se muestran en la tarjeta del cliente (igual que en Google Wallet)
+    const rows = await Config.find({
+      clientId: cafe._id,
+      clave: { $in: ['loyalty_program_name', 'loyalty_reward_product'] }
+    }).lean();
+    const cfg = Object.fromEntries(rows.map(r => [r.clave, r.valor]));
     res.status(200).json({
       success: true,
-      data: { businessName: cafe.businessName || cafe.name }
+      data: {
+        businessName: cafe.businessName || cafe.name,
+        programName: cfg.loyalty_program_name || null,
+        rewardProduct: cfg.loyalty_reward_product || null
+      }
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Error al obtener cafetería' });

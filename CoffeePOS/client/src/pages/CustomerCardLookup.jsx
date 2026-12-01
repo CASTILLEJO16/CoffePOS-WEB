@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { QrCode, Search, User, Phone, CheckCircle, Download } from 'lucide-react';
-import { publicLookupCustomer, getPublicCafeIdFromUrl } from '../services/customerService.js';
+import { useState, useEffect } from 'react';
+import { QrCode, Search, Phone, Download } from 'lucide-react';
+import { publicLookupCustomer, getPublicCafeInfo, getPublicCafeIdFromUrl } from '../services/customerService.js';
+import LoyaltyPassCard from '../components/loyalty/LoyaltyPassCard.jsx';
+import LoyaltyCardGenerator from '../components/LoyaltyCardGenerator.jsx';
 import Swal from 'sweetalert2';
 import { saveFile, safeFilePart } from '../utils/fileSaver.js';
 import GoogleWalletButton from '../components/GoogleWalletButton.jsx';
@@ -10,6 +12,16 @@ export default function CustomerCardLookup() {
   const [loading, setLoading] = useState(false);
   const [card, setCard] = useState(null);
   const [cafeId] = useState(() => getPublicCafeIdFromUrl());
+  const [cafeInfo, setCafeInfo] = useState({ businessName: null, programName: null, rewardProduct: null });
+  const [cardImage, setCardImage] = useState(null);
+
+  // Nombre de la cafetería, del programa y premio para dibujar la tarjeta
+  useEffect(() => {
+    if (!cafeId) return;
+    getPublicCafeInfo(cafeId)
+      .then(res => { if (res?.success && res.data) setCafeInfo(res.data); })
+      .catch(() => {});
+  }, [cafeId]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -28,6 +40,7 @@ export default function CustomerCardLookup() {
       const response = await publicLookupCustomer(phone.trim(), cafeId);
       
       if (response.success && response.data.loyaltyCard) {
+        setCardImage(null); // la imagen se vuelve a generar para esta tarjeta
         setCard(response.data.loyaltyCard);
       } else {
         Swal.fire('No encontrado', 'Cliente no encontrado o sin tarjeta de lealtad', 'warning');
@@ -47,10 +60,12 @@ export default function CustomerCardLookup() {
   };
 
   const downloadQR = async () => {
-    if (!card?.qr_code) return;
+    // La tarjeta con diseño; si aún no se genera, el QR simple
+    const image = cardImage || card?.qr_code;
+    if (!image) return;
     // En iPhone abre la pantalla de guardado (pulsación larga / Guardar en Fotos)
     try {
-      await saveFile(card.qr_code, `mi-tarjeta-lealtad-${safeFilePart(card.customer?.nombre, 'cliente')}.png`, { title: 'Guarda tu tarjeta' });
+      await saveFile(image, `mi-tarjeta-lealtad-${safeFilePart(card.customer?.nombre, 'cliente')}.png`, { title: 'Guarda tu tarjeta' });
     } catch (err) {
       console.error('Error al guardar tarjeta:', err);
       Swal.fire('Error', 'No se pudo guardar la tarjeta', 'error');
@@ -282,43 +297,36 @@ export default function CustomerCardLookup() {
 
         {card && (
           <div style={styles.cardDisplay}>
-            <div style={styles.cardVisual}>
-              <div style={styles.cardHeader}>
-                <h2 style={styles.cardTitle}>Programa de Lealtad</h2>
-                <span style={{...styles.status, ...(card.estado === 'activa' ? styles.statusActiva : styles.statusBloqueada)}}>{card.estado}</span>
-              </div>
-              
-              <div style={styles.customerInfo}>
-                <User size={20} />
-                <span>{card.customer?.nombre}</span>
-              </div>
+            <LoyaltyCardGenerator
+              customer={card.customer}
+              qrToken={card.qr_token}
+              businessName={cafeInfo.businessName}
+              stamps={card.sellos_actuales}
+              required={card.sellos_requeridos}
+              rewardName={cafeInfo.rewardProduct}
+              title={cafeInfo.programName}
+              onImageGenerated={setCardImage}
+            />
 
-              <div style={styles.stampsContainer}>
-                <div style={styles.stampsGrid}>
-                  {[...Array(card.sellos_requeridos)].map((_, i) => (
-                    <div key={i} style={{...styles.stampSlot, ...(i < card.sellos_actuales ? styles.stampSlotEarned : {})}}>
-                      {i < card.sellos_actuales && <CheckCircle size={24} />}
-                    </div>
-                  ))}
-                </div>
-                <div style={styles.progressText}>
-                  {card.sellos_actuales} de {card.sellos_requeridos} sellos
-                </div>
-              </div>
+            <LoyaltyPassCard
+              businessName={cafeInfo.businessName}
+              title={cafeInfo.programName}
+              customerName={card.customer?.nombre}
+              rewardName={cafeInfo.rewardProduct}
+              stamps={card.sellos_actuales}
+              required={card.sellos_requeridos}
+              qrToken={card.qr_token}
+              badge={card.estado !== 'activa' ? 'Inactiva' : null}
+            />
 
-              {card.recompensas_disponibles > 0 && (
-                <div style={styles.rewardAvailable}>
-                  🎁 ¡{card.recompensas_disponibles} recompensa(s) disponible(s)!
-                </div>
-              )}
-
-              <div style={styles.qrDisplay}>
-                {card.qr_code && <img src={card.qr_code} alt="QR Code" style={styles.qrImage} />}
+            {card.recompensas_disponibles > 0 && (
+              <div style={styles.rewardAvailable}>
+                🎁 ¡{card.recompensas_disponibles} recompensa(s) disponible(s)!
               </div>
-            </div>
+            )}
 
             <button onClick={downloadQR} style={{...styles.button, ...styles.buttonSecondary}}>
-              <Download size={20} /> Descargar QR
+              <Download size={20} /> Guardar Tarjeta
             </button>
             <GoogleWalletButton qrToken={card.qr_token} />
           </div>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { QrCode, User, Phone, Mail, CheckCircle } from 'lucide-react';
 import { publicRegisterCustomer, getPublicCafeInfo, getPublicCafeIdFromUrl } from '../services/customerService.js';
 import LoyaltyCardGenerator from '../components/LoyaltyCardGenerator.jsx';
+import LoyaltyPassCard from '../components/loyalty/LoyaltyPassCard.jsx';
 import GoogleWalletButton from '../components/GoogleWalletButton.jsx';
 import Swal from 'sweetalert2';
 
@@ -15,6 +16,7 @@ export default function CustomerRegistration() {
   const [registeredCard, setRegisteredCard] = useState(null);
   const [generatedCardImage, setGeneratedCardImage] = useState(null);
   const [businessName, setBusinessName] = useState('Mi Cafetería');
+  const [program, setProgram] = useState({ programName: null, rewardProduct: null });
   const [cardFile, setCardFile] = useState(null);
   const [cardBlobUrl, setCardBlobUrl] = useState(null);
   const [showSaveModal, setShowSaveModal] = useState(false);
@@ -27,6 +29,7 @@ export default function CustomerRegistration() {
     getPublicCafeInfo(cafeId)
       .then(res => {
         if (res?.success && res.data?.businessName) setBusinessName(res.data.businessName);
+        if (res?.success) setProgram({ programName: res.data?.programName || null, rewardProduct: res.data?.rewardProduct || null });
       })
       .catch(() => {});
   }, [cafeId]);
@@ -417,21 +420,22 @@ export default function CustomerRegistration() {
             businessName={businessName}
             stamps={registeredCard.sellos_actuales}
             required={registeredCard.sellos_requeridos}
+            rewardName={program.rewardProduct}
+            title={program.programName}
             onImageGenerated={setGeneratedCardImage}
           />
 
-          {generatedCardImage && (
-            <div style={{ ...styles.cardPreview, flexDirection: 'column', alignItems: 'center' }}>
-              <img
-                src={generatedCardImage}
-                alt="Tarjeta de Lealtad"
-                style={{ ...styles.cardImage, WebkitTouchCallout: 'default', userSelect: 'auto' }}
-              />
-              <small style={{ color: '#888', marginTop: '8px' }}>
-                Tip: también puedes mantener presionada la imagen y elegir "Guardar en Fotos"
-              </small>
-            </div>
-          )}
+          <div style={{ ...styles.cardPreview, flexDirection: 'column', alignItems: 'center' }}>
+            <LoyaltyPassCard
+              businessName={businessName}
+              title={program.programName}
+              customerName={registeredCard.customer?.nombre}
+              rewardName={program.rewardProduct}
+              stamps={registeredCard.sellos_actuales}
+              required={registeredCard.sellos_requeridos}
+              qrToken={registeredCard.qr_token}
+            />
+          </div>
 
           <div style={styles.successActions}>
             <button onClick={downloadQR} style={styles.button} disabled={!generatedCardImage}>
@@ -453,7 +457,7 @@ export default function CustomerRegistration() {
                   src={cardBlobUrl || generatedCardImage}
                   alt="Tarjeta de Lealtad"
                   onClick={(e) => e.stopPropagation()}
-                  style={{ maxWidth: '100%', borderRadius: '12px', WebkitTouchCallout: 'default', userSelect: 'auto' }}
+                  style={{ maxWidth: '100%', maxHeight: '60vh', borderRadius: '12px', WebkitTouchCallout: 'default', userSelect: 'auto' }}
                 />
                 {canShareCard() && (
                   <button

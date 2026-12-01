@@ -160,6 +160,24 @@
   --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.35);
 }
 
+/*
+ * Tarjeta de lealtad (pase tipo Apple/Google Wallet).
+ * Mismo valor en tema claro y oscuro: el pase siempre se ve igual, como en el teléfono.
+ * Valores tomados de la paleta del sistema (primary-dark → primary, acento caramelo).
+ */
+:root {
+  --loyalty-card-bg: #3d2a21;
+  --loyalty-card-bg-end: #5c4033;
+  --loyalty-card-text: #ffffff;
+  --loyalty-card-text-muted: rgba(255, 255, 255, 0.72);
+  --loyalty-card-accent: #d4a574;
+  --loyalty-card-accent-contrast: #3d2a21;
+  --loyalty-card-slot: rgba(255, 255, 255, 0.16);
+  --loyalty-card-slot-border: rgba(255, 255, 255, 0.35);
+  --loyalty-card-qr-bg: #ffffff;
+  --loyalty-card-divider: rgba(255, 255, 255, 0.14);
+}
+
 html {
   color-scheme: light;
 }
