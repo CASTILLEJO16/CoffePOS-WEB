@@ -15,6 +15,9 @@ export default function CustomerRegistration() {
   const [registeredCard, setRegisteredCard] = useState(null);
   const [generatedCardImage, setGeneratedCardImage] = useState(null);
   const [businessName, setBusinessName] = useState('Mi Cafetería');
+  const [cardFile, setCardFile] = useState(null);
+  const [cardBlobUrl, setCardBlobUrl] = useState(null);
+  const [showSaveModal, setShowSaveModal] = useState(false);
 
   const [cafeId] = useState(() => getPublicCafeIdFromUrl());
 
@@ -85,29 +88,34 @@ export default function CustomerRegistration() {
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-  const showLongPressHelp = () => {
-    Swal.fire({
-      title: 'Guarda tu tarjeta',
-      html: 'Mantén presionada la imagen y elige <b>"Guardar en Fotos"</b>.',
-      imageUrl: generatedCardImage,
-      imageAlt: 'Tarjeta de Lealtad',
-      confirmButtonText: 'Listo'
-    });
-  };
+  const cardFilename = (() => {
+    const safeName = (registeredCard?.customer?.nombre || 'cliente')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cliente';
+    return `mi-tarjeta-lealtad-${safeName}.png`;
+  })();
+
+  // Archivo y URL blob preparados de antemano: en iOS, share() y la descarga
+  // tienen que ocurrir en el mismo toque, sin conversiones de por medio.
+  useEffect(() => {
+    if (!generatedCardImage) return;
+    const file = dataUrlToFile(generatedCardImage, cardFilename);
+    const url = URL.createObjectURL(file);
+    setCardFile(file);
+    setCardBlobUrl(url);
+    return () => URL.revokeObjectURL(url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [generatedCardImage]);
 
   const downloadQR = async () => {
     if (!generatedCardImage) return;
-
-    const safeName = (registeredCard.customer?.nombre || 'cliente')
-      .normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cliente';
-    const filename = `mi-tarjeta-lealtad-${safeName}.png`;
+    const filename = cardFilename;
 
     // 1) iPhone / Android modernos: hoja de compartir nativa → "Guardar imagen" va a Fotos
     try {
-      const file = dataUrlToFile(generatedCardImage, filename);
+      const file = cardFile || dataUrlToFile(generatedCardImage, filename);
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Mi tarjeta de lealtad' });
+        await navigator.share({ files: [file] });
         return;
       }
     } catch (err) {
@@ -116,9 +124,10 @@ export default function CustomerRegistration() {
       // si falla, seguimos con el plan B
     }
 
-    // 2) iOS sin Web Share con archivos: Safari ignora <a download>, usar pulsación larga
+    // 2) iOS (o navegador dentro de WhatsApp/Instagram): pantalla con la tarjeta
+    //    para pulsación larga + enlace de descarga real que el usuario toca
     if (isIOS()) {
-      showLongPressHelp();
+      setShowSaveModal(true);
       return;
     }
 
@@ -394,6 +403,40 @@ export default function CustomerRegistration() {
             <button onClick={downloadQR} style={styles.button} disabled={!generatedCardImage}>
               <QrCode size={24} /> Guardar Tarjeta en Fotos
             </button>
+            {showSaveModal && (
+              <div
+                onClick={() => setShowSaveModal(false)}
+                style={{
+                  position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 9999,
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                  padding: '20px', gap: '16px'
+                }}
+              >
+                <p style={{ color: 'white', fontSize: '17px', textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
+                  <b>Mantén presionada la tarjeta</b><br />y elige <b>"Guardar en Fotos"</b>
+                </p>
+                <img
+                  src={cardBlobUrl || generatedCardImage}
+                  alt="Tarjeta de Lealtad"
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ maxWidth: '100%', borderRadius: '12px', WebkitTouchCallout: 'default', userSelect: 'auto' }}
+                />
+                <a
+                  href={cardBlobUrl || generatedCardImage}
+                  download={cardFilename}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ ...styles.button, textDecoration: 'none', fontSize: '16px', padding: '14px 24px' }}
+                >
+                  Descargar archivo
+                </a>
+                <button
+                  onClick={() => setShowSaveModal(false)}
+                  style={{ background: 'none', border: 'none', color: 'white', fontSize: '16px', textDecoration: 'underline' }}
+                >
+                  Cerrar
+                </button>
+              </div>
+            )}
             <GoogleWalletButton qrToken={registeredCard.qr_token} style={{ marginTop: '12px' }} />
             <p style={styles.instructions}>
               <strong>Instrucciones:</strong>
